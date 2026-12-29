@@ -51,6 +51,10 @@ const Level = {
     const make = (geo, map, count, color) => {
       const m = new THREE.InstancedMesh(geo,
         new THREE.MeshLambertMaterial({ map, color: color || 0xffffff }), count);
+      // Reserve a colour for EVERY instance (white by default), then start empty.
+      // Without this, three.js makes room for only one colour and the rest turn black.
+      m.setColorAt(0, new THREE.Color(1, 1, 1));
+      m.instanceColor.array.fill(1);
       m.count = 0;
       m.frustumCulled = false;
       m.castShadow = true;
@@ -68,10 +72,10 @@ const Level = {
       if (hue !== undefined) mesh.setColorAt(i, tint.setHSL(hue, 0.45, 0.45));
     };
     const bark = Textures.bark(), leaves = Textures.leaves();
-    const trunks = make(new THREE.CylinderGeometry(0.25, 0.45, 4, 6), bark, 1200);
-    const cones = make(new THREE.ConeGeometry(2.4, 4, 7), leaves, 1200);
-    const balls = make(new THREE.IcosahedronGeometry(2.4, 0), leaves, 1000);
-    const bushes = make(new THREE.IcosahedronGeometry(1, 0), leaves, 700);
+    const trunks = make(new THREE.CylinderGeometry(0.25, 0.45, 4, 6), bark, 1800);
+    const cones = make(new THREE.ConeGeometry(2.4, 4, 7), leaves, 1800);
+    const balls = make(new THREE.IcosahedronGeometry(2.4, 0), leaves, 1300);
+    const bushes = make(new THREE.IcosahedronGeometry(1, 0), leaves, 1000);
     const bigTrunks = make(new THREE.CylinderGeometry(0.7, 1.1, 11, 8), bark, 30);
     const limbs = make(new THREE.CylinderGeometry(0.18, 0.35, 3.6, 6), bark, 150);
     const crowns = make(new THREE.IcosahedronGeometry(3.6, 1), leaves, 30);
@@ -94,7 +98,7 @@ const Level = {
     }
 
     // Normal trees: pine, round and tall
-    for (let n = 0; n < 1100; ) {
+    for (let n = 0; n < 1600; ) {
       const x = this.rand() * 440 - 220, z = this.rand() * 360 - 250;
       if (Math.hypot(x, z - 160) < 75 || Math.hypot(x, z) < 12 ||
           spots.some(p => Math.hypot(x - p[0], z - p[1]) < 5)) continue;
@@ -115,7 +119,7 @@ const Level = {
       n++;
     }
     // Bushes are walk-through undergrowth
-    while (bushes.count < 700) {
+    while (bushes.count < 1000) {
       const x = this.rand() * 440 - 220, z = this.rand() * 360 - 250;
       if (Math.hypot(x, z - 160) < 70) continue;
       const s = 0.5 + this.rand() * 0.9;

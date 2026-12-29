@@ -12,6 +12,7 @@ const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 12
 World.create(scene);
 Level.create(scene);
 Cutscene.create(scene);
+Space.create();
 Player.init();
 Player.reset();
 
@@ -46,6 +47,8 @@ function applyQuality() {
 function setState(next) {
   if (state === 'playing') saveGame();
   state = next;
+  if (next !== 'cutscene' && next !== 'paused') Space.look(75, 0, camera);
+  if (next === 'paused') document.getElementById('flash').style.opacity = 0;
   $('continueBtn').disabled = !loadSave();
   $('menu').hidden = next !== 'menu';
   $('pause').hidden = next !== 'paused';
@@ -140,7 +143,7 @@ function loop() {
     Cutscene.update(dt, camera);
   }
   World.update(camera, time);
-  renderer.render(scene, camera);
+  renderer.render(state !== 'menu' && Cutscene.inSpace() ? Space.scene : scene, camera);
 
   frames++; fpsTimer += raw;
   if (fpsTimer >= 0.5) {

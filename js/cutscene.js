@@ -3,8 +3,15 @@ const Cutscene = {
   active: false,
   // Each line: speaker, text, camera position, point the camera looks at
   lines: [
-    ['', 'Earth is exhausted. Researchers have found a planet with water and signs of life: PLANET-X.', [40, 48, 115], [0, 55, 160]],
-    ['', 'A small crew is sent to find out whether people can settle there.', [22, 36, 130], [0, 36, 160]],
+    // Space shots: speaker, text, shot name
+    ['', 'Earth, our home. We took far more than it could give.', 'earth'],
+    ['', 'Then researchers found a planet with water and signs of life: PLANET-X.', 'earth'],
+    ['', 'A small crew is sent to find out whether people can settle there.', 'launch'],
+    ['Commando', 'Engaging the jump drive. Everyone, hold on.', 'warp'],
+    ['Soldier 1', 'There it is. PLANET-X.', 'arrive'],
+    // Ground shots: speaker, text, camera position, look-at point
+    ['', 'The ship breaks through the clouds.', [40, 48, 115], [0, 55, 160]],
+    ['', 'Landing site: a mountain above a great forest.', [22, 36, 130], [0, 36, 160]],
     ['Commando', 'Touchdown. Soldiers, on me. Robots, test the air.', [0, 33, 139], [0, 31.5, 150]],
     ['Robot', 'Air and gases closely match Earth. Rivers and oceans detected.', [7, 32, 146], [2, 30.8, 152]],
     ['Soldier 1', 'Feels like home. The way it was before we ruined it.', [-4, 31.8, 144], [-3, 31.6, 148]],
@@ -49,9 +56,11 @@ const Cutscene = {
     const line = this.lines[i];
     document.getElementById('speaker').textContent = line[0];
     document.getElementById('line').textContent = line[1];
-    this.commando.visible = i > 1;
-    this.crew.forEach(c => c.visible = i > 1);
+    this.commando.visible = i > 6;
+    this.crew.forEach(c => c.visible = i > 6);
   },
+
+  inSpace() { return this.active && typeof this.lines[this.i][2] === 'string'; },
 
   next() {
     if (this.i + 1 < this.lines.length) this.show(this.i + 1);
@@ -71,11 +80,18 @@ const Cutscene = {
   update(dt, camera) {
     this.t += dt;
     const [, text, pos, look] = this.lines[this.i];
+    const len = 4 + text.length * 0.09;
+    if (this.inSpace()) {
+      Space.update(pos, this.t, len, dt, camera);
+      if (this.t > len) this.next();
+      return;
+    }
+    Space.look(75, 0, camera);
     camera.position.set(...pos);
     camera.lookAt(...look);
     // The ship comes down during the first two lines
-    const drop = this.i === 0 ? 45 - this.t * 3.5 : this.i === 1 ? 15 - this.t * 4 : 0;
+    const drop = this.i === 5 ? 45 - this.t * 2.3 : this.i === 6 ? 17 - this.t * 2.2 : 0;
     Level.shipGroup.position.y = World.height(0, 160) + Math.max(0, drop);
-    if (this.t > 2.5 + text.length * 0.06) this.next();
+    if (this.t > len) this.next();
   }
 };
