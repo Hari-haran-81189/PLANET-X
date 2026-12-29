@@ -7,8 +7,8 @@ const Level = {
 
   ship(scene) {
     const ship = new THREE.Group();
-    const hull = new THREE.MeshLambertMaterial({ map: Textures.hull() });
-    const dark = new THREE.MeshLambertMaterial({ color: 0x343a4d });
+    const hull = new THREE.MeshStandardMaterial({ map: Textures.hull(), metalness: 0.35, roughness: 0.45 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x343a4d, metalness: 0.6, roughness: 0.4 });
     const glow = new THREE.MeshBasicMaterial({ color: 0x8fe8ff });
     const add = (geo, mat, x, y, z) => {
       const m = new THREE.Mesh(geo, mat);
@@ -19,18 +19,32 @@ const Level = {
     };
     add(new THREE.CylinderGeometry(3, 3, 13, 12), hull, 0, 4, 0).rotation.z = Math.PI / 2;
     add(new THREE.ConeGeometry(3, 5, 12), hull, 9, 4, 0).rotation.z = -Math.PI / 2;
-    add(new THREE.SphereGeometry(1.4, 12, 8), glow, 8, 5.2, 0);                 // cockpit
+    add(new THREE.SphereGeometry(1.4, 20, 14), new THREE.MeshStandardMaterial(
+      { color: 0x123247, metalness: 0.8, roughness: 0.1 }), 7.6, 5.3, 0).scale.set(1.5, 0.8, 1);   // cockpit glass
     for (const s of [-1, 1]) {
       add(new THREE.BoxGeometry(5, 0.4, 5), hull, -3, 3.5, s * 4.5);            // wing
       const eng = add(new THREE.CylinderGeometry(1.1, 1.4, 4, 10), dark, -6.5, 3.5, s * 6.5);
       eng.rotation.z = Math.PI / 2;
       add(new THREE.CircleGeometry(1, 12), glow, -8.55, 3.5, s * 6.5).rotation.y = -Math.PI / 2;
       for (const x of [-4, 4])
-        add(new THREE.BoxGeometry(0.5, 3, 0.5), dark, x, 1.2, s * 2.2);         // legs
+        {
+        add(new THREE.CylinderGeometry(0.2, 0.3, 3, 10), dark, x, 1.5, s * 2.2).name = 'ground';
+        add(new THREE.CylinderGeometry(0.7, 0.85, 0.25, 14), dark, x, 0.12, s * 2.2).name = 'ground';
+      }
     }
     for (let x = -3; x <= 4; x += 1.75)
       add(new THREE.BoxGeometry(0.8, 0.6, 0.2), glow, x, 4.6, -2.95);           // windows
     add(new THREE.BoxGeometry(2.4, 2.4, 0.3), dark, -4.5, 3.2, -2.95);          // door
+    for (const x of [-6, -2, 2, 6])                                             // hull ribs
+      add(new THREE.TorusGeometry(3.02, 0.12, 8, 32), dark, x, 4, 0).rotation.y = Math.PI / 2;
+    for (const s of [-1, 1])
+      for (const x of [-8.5, -5])                                               // engine rings
+        add(new THREE.TorusGeometry(1.3, 0.16, 8, 24), hull, x, 3.5, s * 6.5).rotation.y = Math.PI / 2;
+    add(new THREE.BoxGeometry(3, 2.6, 0.25), hull, -5, 7.8, 0).rotation.z = 0.35;   // tail fin
+    add(new THREE.CylinderGeometry(0.04, 0.04, 2.5), dark, 2, 8, 0);                // antenna
+    const ramp = add(new THREE.BoxGeometry(2.4, 0.18, 4.1), dark, -4.5, 1, -4.75);
+    ramp.rotation.x = -0.52;
+    ramp.name = 'ground';
     ship.position.set(0, World.height(0, 160), 160);
     this.shipGroup = ship;
     scene.add(ship);
@@ -100,7 +114,7 @@ const Level = {
     // Normal trees: pine, round and tall
     for (let n = 0; n < 1600; ) {
       const x = this.rand() * 440 - 220, z = this.rand() * 360 - 250;
-      if (Math.hypot(x, z - 160) < 75 || Math.hypot(x, z) < 12 ||
+      if (Math.hypot(x, z - 160) < 75 || Math.hypot(x, z) < 28 ||   // meadow for the herd
           spots.some(p => Math.hypot(x - p[0], z - p[1]) < 5)) continue;
       const s = 0.7 + this.rand() * 0.7, y = World.height(x, z), type = n % 3;
       const hue = this.rand() < 0.75 ? 0.4 + this.rand() * 0.18 : 0.8;
@@ -119,11 +133,14 @@ const Level = {
       n++;
     }
     // Bushes are walk-through undergrowth
+    this.bushList = [];
     while (bushes.count < 1000) {
       const x = this.rand() * 440 - 220, z = this.rand() * 360 - 250;
       if (Math.hypot(x, z - 160) < 70) continue;
       const s = 0.5 + this.rand() * 0.9;
-      put(bushes, x, World.height(x, z) + s * 0.4, z, s, s * 0.7, 0.35 + this.rand() * 0.2);
+      const y = World.height(x, z) + s * 0.4;
+      this.bushList.push({ id: 'b' + bushes.count, x, y, z, r: s });
+      put(bushes, x, y, z, s, s * 0.7, 0.35 + this.rand() * 0.2);
     }
   }
 };

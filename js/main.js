@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 
 const renderer = new THREE.WebGLRenderer({
-  antialias: Settings.name === 'high',   // changes after a page reload
+  antialias: Settings.name !== 'low',   // changes after a page reload
   powerPreference: 'high-performance'
 });
 document.body.prepend(renderer.domElement);
@@ -13,6 +13,12 @@ World.create(scene);
 Level.create(scene);
 Cutscene.create(scene);
 Space.create();
+Animals.create(scene);
+Robots.init();
+Squad.init();
+Scan.init(scene);
+Weapons.init(scene);
+Assets.load();
 Player.init();
 Player.reset();
 
@@ -22,7 +28,7 @@ let state = 'menu';   // 'menu', 'playing', 'cutscene' or 'paused'
 function saveGame() {
   try {
     localStorage.setItem('planetx-save',
-      JSON.stringify({ x: Player.pos.x, z: Player.pos.z, yaw: Player.yaw, intro: !Cutscene.active }));
+      JSON.stringify({ x: Player.pos.x, z: Player.pos.z, yaw: Player.yaw, intro: !Cutscene.active, scans: Scan.done, weapons: Weapons.data() }));
   } catch (e) {}
 }
 function loadSave() {
@@ -37,6 +43,7 @@ function applyQuality() {
   renderer.setPixelRatio(q.pixelRatio);
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = q.shadows;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   World.applyQuality();
   // Materials must rebuild when shadows are switched
   scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
@@ -56,6 +63,10 @@ function setState(next) {
   Player.keys = {};
   $('sub').hidden = next !== 'cutscene';
   $('hint').hidden = true;
+  $('objective').hidden = $('aim').hidden = next !== 'playing';
+  $('hud').hidden = next !== 'playing';
+  Weapons.held = false;
+  $('scanbar').hidden = true;
 }
 
 function lockMouse() {
@@ -72,7 +83,7 @@ document.addEventListener('pointerlockchange', () => {
   else if (state === 'playing' || state === 'cutscene') setState('paused');
 });
 
-$('startBtn').onclick = () => { Player.reset(); Cutscene.start(); saveGame(); lockMouse(); };
+$('startBtn').onclick = () => { Player.reset(); Scan.load([]); Weapons.load(); Cutscene.start(); saveGame(); lockMouse(); };
 $('continueBtn').onclick = () => {
   const save = loadSave();
   if (!save) return;
@@ -81,6 +92,8 @@ $('continueBtn').onclick = () => {
   Level.shipGroup.position.y = World.height(0, 160);
   Cutscene.commando.visible = false;
   Cutscene.crew.forEach(c => c.visible = true);
+  Scan.load(save.scans);
+  Weapons.load(save.weapons);
   if (save.intro === false) Cutscene.start();   // quit during the intro
   Player.pos.set(save.x, World.height(save.x, save.z), save.z);
   Player.yaw = save.yaw;
@@ -103,8 +116,9 @@ document.querySelectorAll('[data-quality]').forEach(b => b.addEventListener('cli
 addEventListener('keydown', e => {
   if (e.code === 'KeyF') $('fps').hidden = !$('fps').hidden;
   if (e.repeat) return;
-  if (state === 'playing' && e.code === 'KeyE') Player.interact();
-  if (state === 'cutscene') {
+  if (state === 'playing' && e.code === 'KeyE' && (Player.perch || !Scan.target)) Player.interact();
+  if (state === 'playing') Weapons.key(e.code);
+  else if (state === 'cutscene') {
     if (e.code === 'Space' || e.code === 'Enter') Cutscene.next();
     else if (e.code === 'KeyQ') Cutscene.end();
   }
@@ -137,13 +151,23 @@ function loop() {
   } else if (state === 'playing') {
     Player.update(dt, camera);
     const tree = Player.perch || Player.nearTree();
-    $('hint').hidden = !tree;
-    $('hint').textContent = Player.perch ? 'E: climb down' : 'E: climb';
+    Robots.update(dt, time);
+    Scan.update(dt, camera);
+    Weapons.update(dt, camera, time);
+    $('hint').hidden = !tree && !Scan.target;
+    $('hint').textContent = Scan.target ? 'Hold E: scan' : Player.perch ? 'E: climb down' : 'E: climb';
+    $('objective').textContent = Scan.text();
+    $('scanbar').hidden = !Scan.progress;
+    $('scanbar').value = Scan.progress;
   } else if (state === 'cutscene') {
     Cutscene.update(dt, camera);
   }
   World.update(camera, time);
+  Models.animate(time);
+  if (state !== 'paused') Squad.update(dt, state === 'playing');
+  if (state !== 'paused') Animals.update(dt, time);
   renderer.render(state !== 'menu' && Cutscene.inSpace() ? Space.scene : scene, camera);
+  if (state === 'playing') Weapons.draw(renderer);
 
   frames++; fpsTimer += raw;
   if (fpsTimer >= 0.5) {

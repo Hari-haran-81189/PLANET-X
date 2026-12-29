@@ -30,3 +30,24 @@ button:disabled { opacity: .35; pointer-events: none; }
 #hint { position: fixed; left: 50%; bottom: 14vh; transform: translateX(-50%);
   padding: 4px 12px; background: rgba(14,18,40,.7); }
 #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+#objective { position: fixed; top: 14px; left: 16px; padding: 6px 12px;
+  background: rgba(14,18,40,.7); }
+#aim { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px;
+  margin: -2px 0 0 -2px; border-radius: 50%; background: #fff; }
+#scanbar { position: fixed; left: calc(50% - 80px); top: calc(50% + 20px);
+  width: 160px; height: 8px; accent-color: #55e6ff; }
+/* HUD */
+#health, #arms { position: fixed; bottom: 18px; padding: 8px 16px; font-size: 18px;
+  text-shadow: 0 1px 3px #000; border-bottom: 2px solid rgba(160,220,255,.7);
+  background: linear-gradient(transparent, rgba(20,60,110,.45)); }
+#health { left: 20px; } #arms { right: 20px; text-align: right; }
+#health b, #arms b { font-size: 30px; }
+#health div { width: 180px; height: 6px; background: rgba(255,255,255,.2); }
+#hpbar { display: block; height: 6px; background: #8fe8ff; }
+#ticks { display: inline-block; height: 14px;
+  background: repeating-linear-gradient(90deg, #fff 0 3px, transparent 3px 6px); }
+#objective { border-left: 4px solid #4fb4ff;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); padding-right: 26px; }
+#fps { top: 48px; }
+#aim { width: 6px; height: 6px; margin: -3px 0 0 -3px; border: 1px solid #7dffd4;
+  background: none; box-shadow: 0 0 0 5px rgba(125,255,212,.18); }

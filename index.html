@@ -6,6 +6,16 @@
   <title>PLANET-X</title>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Shows any loading or code error on screen, so you don't have to open F12
+    addEventListener('error', function (e) {
+      var file = (e.filename || e.target.src || '').split('/').pop();
+      var box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99;padding:10px;background:#b00020;color:#fff';
+      box.textContent = 'Error in ' + file + ' line ' + (e.lineno || '-') + ': ' + (e.message || 'file not found');
+      document.documentElement.appendChild(box);
+    }, true);
+  </script>
 </head>
 <body>
   <!-- Title screen -->
@@ -22,7 +32,7 @@
       <button data-quality="high">High</button>
     </div>
     <div id="controls" class="panel" hidden>
-      WASD move, mouse look, Shift sprint, Space jump, hold C to crouch, E climb gold-topped trees,
+      WASD move, mouse look, Shift sprint, Space jump, hold C to crouch, E climb gold-topped trees, hold E scan, click to fire, R reload, Q switch gun, H medikit,
       F show FPS, Esc pause
     </div>
   </div>
@@ -42,16 +52,31 @@
     <small>Space: next. Q: skip scene.</small>
   </div>
   <div id="hint" hidden></div>
+  <div id="objective" hidden></div>
+  <div id="aim" hidden></div>
+  <progress id="scanbar" max="1" hidden></progress>
+  <div id="hud" hidden>
+    <div id="health">&#9829; <b id="hp">100</b><div><i id="hpbar"></i></div><small id="kits"></small></div>
+    <div id="arms"><span id="gun"></span> <b id="ammo"></b><div><i id="ticks"></i></div></div>
+  </div>
   <div id="fps" hidden></div>
 
   <!-- Order matters: library first, main.js last -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/textures.js"></script>
   <script src="js/world.js"></script>
+  <script src="js/models.js"></script>
   <script src="js/level.js"></script>
   <script src="js/space.js"></script>
   <script src="js/cutscene.js"></script>
+  <script src="js/animals.js"></script>
+  <script src="js/survey.js"></script>
+  <script src="js/squad.js"></script>
+  <script src="js/weapons.js"></script>
+  <script src="js/assets.js"></script>
   <script src="js/player.js"></script>
   <script src="js/main.js"></script>
 </body>

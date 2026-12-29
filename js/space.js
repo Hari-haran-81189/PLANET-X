@@ -31,6 +31,7 @@ const Space = {
     this.ship = new THREE.Group();
     const hull = Level.shipGroup.clone();
     hull.position.set(0, -4, 0);
+    hull.traverse(o => { if (o.name === 'ground') o.visible = false; });   // gear up
     this.ship.add(hull);
     this.flames = [-1, 1].map(s => {
       const f = new THREE.Mesh(new THREE.ConeGeometry(0.9, 6, 12, 1, true),

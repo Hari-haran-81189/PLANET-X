@@ -45,21 +45,26 @@ const World = {
     this.rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1),
       new THREE.MeshLambertMaterial({ map: Textures.rock() }), 250);
     const dummy = new THREE.Object3D();
+    let seed = 11;   // repeatable random numbers
+    const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let k = 0; k < 10; k++) rand();
+    this.rockList = [];
     for (let i = 0; i < 250; i++) {
-      let x = (Math.random() - 0.5) * 500;
-      const z = (Math.random() - 0.5) * 500;
+      let x = (rand() - 0.5) * 500;
+      const z = (rand() - 0.5) * 500;
       if (Math.hypot(x, z - 160) < 30) x += 70;   // keep the landing pad clear
       dummy.position.set(x, this.height(x, z), z);
-      dummy.scale.setScalar(0.3 + Math.random() * 1.5);
-      dummy.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+      dummy.scale.setScalar(0.3 + rand() * 1.5);
+      dummy.rotation.set(rand() * 3, rand() * 3, 0);
       dummy.updateMatrix();
       this.rocks.setMatrixAt(i, dummy.matrix);
+      this.rockList.push({ id: 'r' + i, x, z, y: dummy.position.y, r: dummy.scale.x });
       const size = dummy.scale.x;
       if (size > 0.6)
         this.colliders.push({ x, z, r: size * 0.85, top: dummy.position.y + size * 0.8 });
       // Slightly different colour for each rock
       this.rocks.setColorAt(i, new THREE.Color().setHSL(
-        0.72 + Math.random() * 0.1, 0.18, 0.45 + Math.random() * 0.15));
+        0.72 + rand() * 0.1, 0.18, 0.45 + rand() * 0.15));
     }
     this.rocks.castShadow = true;
     this.rocks.frustumCulled = false;

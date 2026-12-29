@@ -21,34 +21,22 @@ const Cutscene = {
   ],
 
   create(scene) {
-    const mat = c => new THREE.MeshLambertMaterial({ color: c });
-    const figure = (body, head, x, z, s = 1) => {
-      const g = new THREE.Group();
-      const box = (w, h, d, c, px, py) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
-        m.position.set(px, py, 0); m.castShadow = true; g.add(m);
-      };
-      box(0.25, 0.85, 0.3, 0x2b3040, -0.18, 0.42);   // legs
-      box(0.25, 0.85, 0.3, 0x2b3040, 0.18, 0.42);
-      box(0.75, 0.75, 0.4, body, 0, 1.22);           // torso
-      box(0.18, 0.75, 0.22, body, -0.49, 1.2);       // arms
-      box(0.18, 0.75, 0.22, body, 0.49, 1.2);
-      box(0.4, 0.4, 0.4, head, 0, 1.82);             // helmet
+    const place = (g, x, z, s) => {
       g.position.set(x, World.height(x, z), z);
       g.scale.setScalar(s);
       scene.add(g);
       World.colliders.push({ x, z, r: 0.45 * s, top: Infinity });
       return g;
     };
-    this.commando = figure(0x6b4a2f, 0x3a2a1c, 0, 148, 1.05);
-    this.crew = [figure(0x46603a, 0x2f3f28, -3, 148), figure(0x46603a, 0x2f3f28, 3, 148)];
+    this.commando = place(Models.soldier(0x6a5136), 0, 148, 1.05);
+    this.crew = [-3, 3].map(x => place(Models.soldier(0x4d6040), x, 148, 1));
     for (let i = 0; i < 5; i++)
-      this.crew.push(figure(0xb9c3d6, 0x59d8ff, -5 + i * 2.5, 152, 0.8));
+      this.crew.push(place(Models.robot(), -5 + i * 2.5, 152, 1));
     World.colliders.splice(World.colliders.length - 8, 1);   // no invisible wall where you stood
     this.commando.visible = false;   // you ARE the commando in gameplay
   },
 
-  start() { this.active = true; this.show(0); },
+  start() { this.active = true; Robots.home(); Squad.home(); this.show(0); },
 
   show(i) {
     this.i = i;
