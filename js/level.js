@@ -61,86 +61,139 @@ const Level = {
   // Repeatable random numbers, so the forest is the same every time
   rand() { return (this.seed = this.seed * 16807 % 2147483647) / 2147483647; },
 
+  cells: {},   // map squares, hidden when far away
+
   forest(scene) {
-    const make = (geo, map, count, color) => {
-      const m = new THREE.InstancedMesh(geo,
-        new THREE.MeshLambertMaterial({ map, color: color || 0xffffff }), count);
-      // Reserve a colour for EVERY instance (white by default), then start empty.
-      // Without this, three.js makes room for only one colour and the rest turn black.
-      m.setColorAt(0, new THREE.Color(1, 1, 1));
-      m.instanceColor.array.fill(1);
-      m.count = 0;
-      m.frustumCulled = false;
-      m.castShadow = true;
-      scene.add(m);
-      return m;
+    const bark = Textures.bark(), leaves = Textures.leaves();
+    const mat = (map, color, extra) => new THREE.MeshLambertMaterial(Object.assign({ map, color }, extra));
+    const kinds = {
+      trunk: [new THREE.CylinderGeometry(0.3, 0.6, 4, 6), mat(bark, 0x9a8a78)],
+      crown: [new THREE.IcosahedronGeometry(2.6, 0), mat(leaves, 0xffffff)],
+      cone:  [new THREE.ConeGeometry(2.4, 4, 7), mat(leaves, 0xffffff)],
+      fern:  [this.fernShape(), mat(this.fernSkin(), 0xffffff, { alphaTest: 0.5, side: THREE.DoubleSide })],
+      big:   [new THREE.CylinderGeometry(0.7, 1.1, 11, 8), mat(bark, 0xc0a080)],
+      limb:  [new THREE.CylinderGeometry(0.18, 0.35, 3.6, 6), mat(bark, 0xc0a080)],
+      gold:  [new THREE.IcosahedronGeometry(3.6, 1), mat(leaves, 0xffffff)]
     };
-    const d = new THREE.Object3D(), tint = new THREE.Color();
-    const put = (mesh, x, y, z, sx, sy, hue, ry = 0, rz = 0) => {
+    const lists = {}, d = new THREE.Object3D();
+    const put = (kind, x, y, z, sx, sy, hue, light = 0.27, ry = 0, rz = 0) => {
       d.position.set(x, y, z);
       d.scale.set(sx, sy, sx);
       d.rotation.set(0, ry, rz, 'YXZ');
       d.updateMatrix();
-      const i = mesh.count++;
-      mesh.setMatrixAt(i, d.matrix);
-      if (hue !== undefined) mesh.setColorAt(i, tint.setHSL(hue, 0.45, 0.45));
+      const key = kind + ':' + Math.floor(x / 150) + ':' + Math.floor(z / 150);
+      (lists[key] = lists[key] || []).push({ m: d.matrix.clone(),
+        c: hue === undefined ? new THREE.Color(1, 1, 1) : new THREE.Color().setHSL(hue, 0.45, light) });
     };
-    const bark = Textures.bark(), leaves = Textures.leaves();
-    const trunks = make(new THREE.CylinderGeometry(0.25, 0.45, 4, 6), bark, 1800);
-    const cones = make(new THREE.ConeGeometry(2.4, 4, 7), leaves, 1800);
-    const balls = make(new THREE.IcosahedronGeometry(2.4, 0), leaves, 1300);
-    const bushes = make(new THREE.IcosahedronGeometry(1, 0), leaves, 1000);
-    const bigTrunks = make(new THREE.CylinderGeometry(0.7, 1.1, 11, 8), bark, 30);
-    const limbs = make(new THREE.CylinderGeometry(0.18, 0.35, 3.6, 6), bark, 150);
-    const crowns = make(new THREE.IcosahedronGeometry(3.6, 1), leaves, 30);
 
-    // Climbable trees have golden crowns. The first three are near the landing side.
-    const spots = [[8, 62], [-16, 48], [22, 30]];
-    while (spots.length < 28)
-      spots.push([this.rand() * 300 - 150, this.rand() * 260 - 190]);
+    // Climbable trees have golden crowns
+    const spots = [[8, 62], [-16, 48], [22, 30], [34, -294], [-32, -286], [4, -334]];
+    while (spots.length < 60)
+      spots.push([this.rand() * 700 - 350, this.rand() * 700 - 350]);
     for (const [x, z] of spots) {
       const y = World.height(x, z);
-      put(bigTrunks, x, y + 5.5, z, 1, 1);
-      for (let k = 0; k < 5; k++) {          // branches around the perch
+      put('big', x, y + 5.5, z, 1, 1);
+      for (let k = 0; k < 5; k++) {
         const a = k * Math.PI * 0.4;
-        put(limbs, x + Math.cos(a) * 1.8, y + 6.5, z - Math.sin(a) * 1.8,
-            1, 1, undefined, a, -1.4);
+        put('limb', x + Math.cos(a) * 1.8, y + 6.5, z - Math.sin(a) * 1.8, 1, 1, undefined, 0, a, -1.4);
       }
-      put(crowns, x, y + 12.5, z, 1, 0.7, 0.11);
+      put('gold', x, y + 12.5, z, 1, 0.7, 0.12, 0.45);
       World.colliders.push({ x, z, r: 1.1, top: Infinity });
       this.climbable.push({ x, z, y: y + 6.7 });
     }
 
-    // Normal trees: pine, round and tall
-    for (let n = 0; n < 1600; ) {
-      const x = this.rand() * 440 - 220, z = this.rand() * 360 - 250;
-      if (Math.hypot(x, z - 160) < 75 || Math.hypot(x, z) < 28 ||   // meadow for the herd
-          spots.some(p => Math.hypot(x - p[0], z - p[1]) < 5)) continue;
-      const s = 0.7 + this.rand() * 0.7, y = World.height(x, z), type = n % 3;
-      const hue = this.rand() < 0.75 ? 0.4 + this.rand() * 0.18 : 0.8;
-      if (type === 0) {
-        put(trunks, x, y + 1.8 * s, z, s, s);
-        put(cones, x, y + 4.8 * s, z, s, s, hue);
-        put(cones, x, y + 7 * s, z, s * 0.7, s * 0.9, hue);
-      } else if (type === 1) {
-        put(trunks, x, y + 2 * s, z, s * 1.3, s);
-        put(balls, x, y + 5.2 * s, z, s, s * 0.8, hue);
-      } else {
-        put(trunks, x, y + 4 * s, z, s * 0.8, s * 2);
-        put(balls, x, y + 9 * s, z, s * 0.6, s * 1.3, hue);
+    // A random dry spot away from the mountain and the herd's meadow
+    const spot = () => {
+      for (;;) {
+        const x = this.rand() * 1080 - 540, z = this.rand() * 1080 - 540;
+        if (Math.hypot(x, z) < 535 && Math.hypot(x, z + 300) > 30 && Math.hypot(x, z - 160) > 92 &&
+            !spots.some(p => Math.hypot(x - p[0], z - p[1]) < 5)) return [x, z];
       }
-      World.colliders.push({ x, z, r: 0.45 * s, top: Infinity });
-      n++;
+    };
+    for (let n = 0; n < 8500; n++) {
+      const [x, z] = spot(), s = 0.7 + this.rand() * 0.8, y = World.height(x, z);
+      const hue = 0.24 + this.rand() * 0.14, type = n % 4;
+      const first = {};
+      for (const k in lists) first[k] = lists[k].length;
+      if (type === 0) {
+        put('trunk', x, y + 2 * s, z, s * 0.8, s);
+        put('cone', x, y + 5 * s, z, s, s, hue);
+        put('cone', x, y + 7.2 * s, z, s * 0.7, s * 0.9, hue);
+      } else {                                 // tall jungle tree
+        put('trunk', x, y + 4.6 * s, z, s, s * 2.4);
+        put('crown', x, y + 10.5 * s, z, s * 1.3, s * 0.65, hue);
+        put('crown', x + s * 1.6, y + 8.8 * s, z, s * 0.6, s * 0.4, hue, 0.22);
+      }
+      World.colliders.push({ x, z, r: 0.5 * s, top: Infinity });
+      // Remember this tree's simple parts so the real model can replace them
+      const parts = [];
+      for (const k in lists)
+        for (let i = first[k] || 0; i < lists[k].length; i++) parts.push({ key: k, i, m: lists[k][i].m });
+      Flora.trees.push({ x, y, z, parts, kind: type === 0 ? 1 : n % 7 === 3 ? 2 : 0, h: (type === 0 ? 9.5 : 13) * s });
     }
-    // Bushes are walk-through undergrowth
+    // Ferns are walk-through (and scannable)
     this.bushList = [];
-    while (bushes.count < 1000) {
-      const x = this.rand() * 440 - 220, z = this.rand() * 360 - 250;
-      if (Math.hypot(x, z - 160) < 70) continue;
-      const s = 0.5 + this.rand() * 0.9;
-      const y = World.height(x, z) + s * 0.4;
-      this.bushList.push({ id: 'b' + bushes.count, x, y, z, r: s });
-      put(bushes, x, y, z, s, s * 0.7, 0.35 + this.rand() * 0.2);
+    for (let n = 0; n < 14000; n++) {
+      const [x, z] = spot(), s = 0.6 + this.rand() * 0.9, y = World.height(x, z);
+      this.bushList.push({ id: 'b' + n, x, y: y + s * 0.4, z, r: s * 0.8 });
+      put('fern', x, y, z, s, s, 0.25 + this.rand() * 0.12, 0.33, this.rand() * 6);
     }
+
+    for (const key in lists) {
+      const [kind, cx, cz] = key.split(':'), list = lists[key];
+      const mesh = new THREE.InstancedMesh(kinds[kind][0], kinds[kind][1], list.length);
+      list.forEach((it, i) => { mesh.setMatrixAt(i, it.m); mesh.setColorAt(i, it.c); });
+      mesh.frustumCulled = false;
+      mesh.castShadow = kind !== 'fern';
+      mesh.userData = { x: cx * 150 + 75, z: cz * 150 + 75, fern: kind === 'fern' };
+      (this.cells[key] = mesh);
+      scene.add(mesh);
+    }
+    Flora.trees.forEach(t => t.parts.forEach(p => p.mesh = this.cells[p.key]));
+  },
+
+  // Hide map squares that the fog already covers
+  update(camera) {
+    for (const key in this.cells) {
+      const m = this.cells[key], u = m.userData;
+      const reach = (u.fern ? 90 : Settings.current.view) + 110;
+      m.visible = Math.hypot(camera.position.x - u.x, camera.position.z - u.z) < reach;
+    }
+  },
+
+  // Seven arching fronds around a centre
+  fernShape() {
+    const pos = [], uv = [];
+    for (let i = 0; i < 7; i++) {
+      const a = i / 7 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      const p = (r, y, w) => [c * r - s * w, y, s * r + c * w];
+      const quad = (r0, y0, r1, y1, u0, u1) => {
+        pos.push(...p(r0, y0, -0.28), ...p(r1, y1, -0.28), ...p(r1, y1, 0.28),
+                 ...p(r0, y0, -0.28), ...p(r1, y1, 0.28), ...p(r0, y0, 0.28));
+        uv.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1);
+      };
+      quad(0, 0, 0.7, 0.8, 0, 0.55);
+      quad(0.7, 0.8, 1.4, 0.45, 0.55, 1);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    return g;
+  },
+
+  fernSkin() {
+    return Textures.make(256, (c, n) => {
+      c.strokeStyle = '#d8ffd0'; c.lineCap = 'round';
+      const line = (x0, y0, x1, y1, w) => {
+        c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+      };
+      line(0, n / 2, n, n / 2, 6);
+      for (let x = 10; x < n - 20; x += 17) {
+        const len = 100 * (1 - x / n) + 20;
+        line(x, n / 2, x + 30, n / 2 - len, 9);
+        line(x, n / 2, x + 30, n / 2 + len, 9);
+      }
+    });
   }
 };

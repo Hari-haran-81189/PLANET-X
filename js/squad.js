@@ -6,10 +6,25 @@ const Squad = {
   init() {
     this.list = Cutscene.crew.slice(0, 2).map(g => ({ g, start: g.position.clone() }));
     World.colliders.splice(-2, 2);   // they move, so no fixed walls
+    this.hand = new THREE.Vector3();
+    this.list.forEach((s, i) => {
+      s.cool = i * 0.3;
+      s.tracer = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+        new THREE.LineBasicMaterial({ color: 0xffd070 }));
+      s.tracer.frustumCulled = false;
+      s.tracer.visible = false;
+      Cutscene.commando.parent.add(s.tracer);
+    });
   },
 
   home() {
-    this.list.forEach(s => { s.g.position.copy(s.start); s.g.rotation.y = 0; });
+    this.list.forEach(s => {
+      s.down = false;
+      s.g.visible = true;
+      s.g.position.copy(s.start);
+      s.g.rotation.set(0, 0, 0);
+    });
   },
 
   // Put a downloaded model inside one of the figure groups
@@ -24,17 +39,39 @@ const Squad = {
       o.frustumCulled = false;
     });
     model.rotation.y = Math.PI;   // face -z like the rest of the game
-    model.position.y = -0.12;     // feet on the ground
     group.clear();
     group.add(model);
     const mixer = new THREE.AnimationMixer(model), actions = {};
-    for (const name of ['Idle_Neutral', 'Walk', 'Run'])
+    for (const name of ['Idle_Neutral', 'Idle_Gun_Pointing', 'Walk', 'Run'])
       actions[name] = mixer.clipAction(anims.find(a => a.name.endsWith('|' + name)));
     actions.Idle_Neutral.play();
     return { mixer, actions, current: actions.Idle_Neutral };
   },
 
-  useModel(gltf, anims) {
+  // The walk animations expect bones to be attached a little differently
+  // (that caused the foot bug), so re-attach them to match
+  retarget(model, rig) {
+    model.updateMatrixWorld(true);
+    rig.traverse(src => {
+      const name = src.parent && src.parent.name, bone = name && model.getObjectByName(src.name);
+      if (!bone) return;
+      let parent = model.getObjectByName(name);
+      if (!parent) {
+        parent = new THREE.Object3D();
+        parent.name = name;
+        parent.position.copy(src.parent.position);
+        parent.quaternion.copy(src.parent.quaternion);
+        parent.scale.copy(src.parent.scale);
+        const up = model.getObjectByName(src.parent.parent.name);
+        up.add(parent);
+        up.updateMatrixWorld(true);
+      }
+      if (bone.parent !== parent) parent.attach(bone);
+    });
+  },
+
+  useModel(gltf, anims, rig) {
+    this.retarget(gltf.scene, rig);
     this.dress(Cutscene.commando, gltf, anims, 0x7a5c38).mixer.update(0.5);
     this.list.forEach(s => Object.assign(s, this.dress(s.g, gltf, anims, 0x51683f)));
   },
@@ -43,6 +80,8 @@ const Squad = {
     const sin = Math.sin(Robots.heading), cos = Math.cos(Robots.heading);
     this.list.forEach((s, i) => {
       const p = s.g.position;
+      if (s.gun) s.gun.visible = !s.down;
+      if (s.down) { s.tracer.visible = false; return; }   // wounded: Story moves him
       let speed = 0;
       if (follow) {
         const [side, back] = this.slots[i];
@@ -65,13 +104,39 @@ const Squad = {
         }
         p.y = World.height(p.x, p.z);
       }
+      const b = Story.beast.position;
+      const fighting = follow && (Story.stage === 'fight' || Story.stage === 'chase') && p.distanceTo(b) < 45;
+      s.tracer.visible = fighting && s.cool > 0.45;
+      if (fighting) {
+        if (speed < 0.5) s.g.rotation.y = Math.atan2(p.x - b.x, p.z - b.z);
+        s.cool -= dt;
+        if (s.cool <= 0) {
+          s.cool = 0.55;
+          const miss = Math.random() < 0.35 ? 2.5 : 0;
+          s.tracer.geometry.setFromPoints([p.clone().setY(p.y + 1.4), b.clone().setY(b.y + 2.2 + miss)]);
+          if (!miss) Story.damage(7);
+        }
+      }
       if (!s.mixer) return;
-      const next = s.actions[speed > 5 ? 'Run' : speed > 0.5 ? 'Walk' : 'Idle_Neutral'];
+      const next = s.actions[speed > 5 ? 'Run' : speed > 0.5 ? 'Walk' : fighting ? 'Idle_Gun_Pointing' : 'Idle_Neutral'];
       if (next !== s.current) {
         next.reset().play().crossFadeFrom(s.current, 0.25);
         s.current = next;
       }
       s.mixer.update(dt);
+      // Copy the loaded rifle once, then keep it in the right hand
+      if (!s.gun && Weapons.models[0].children[0] && Weapons.rifleReady) {
+        s.gun = Weapons.models[0].clone();
+        s.gun.visible = true;
+        s.gun.scale.setScalar(1.25);
+        s.g.add(s.gun);
+      }
+      const wrist = s.g.getObjectByName('HandR');
+      if (s.gun && wrist) {
+        s.g.updateMatrixWorld(true);
+        s.g.worldToLocal(wrist.getWorldPosition(this.hand));
+        s.gun.position.set(this.hand.x, this.hand.y - 0.02, this.hand.z - 0.18);
+      }
     });
   }
 };

@@ -19,6 +19,7 @@ const Player = {
 
   // E key: climb up, or drop back down
   interact() {
+    if (Story.tryPickUp() || Story.stage === 'carry') return;
     if (this.perch) {
       this.pos.x = this.perch.x + 2.5;
       this.pos.z = this.perch.z;
@@ -46,6 +47,7 @@ const Player = {
     const side = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
     const crouch = k.KeyC;
     let speed = crouch ? 2.5 : (k.ShiftLeft && forward > 0 ? 10 : 5);
+    if (Story.stage === 'carry') speed = Math.min(speed, 7);
     if (forward && side) speed *= 0.707;   // no faster diagonals
 
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
@@ -69,7 +71,7 @@ const Player = {
 
     // Keep the player inside the mountain ring
     const dist = Math.hypot(this.pos.x, this.pos.z);
-    if (dist > 270) { this.pos.x *= 270 / dist; this.pos.z *= 270 / dist; }
+    if (dist > 545) { this.pos.x *= 545 / dist; this.pos.z *= 545 / dist; }
 
     // Push out of trees, rocks and the ship
     for (const c of World.colliders) {

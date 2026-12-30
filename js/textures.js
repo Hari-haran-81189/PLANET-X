@@ -35,7 +35,7 @@ const Textures = {
         g.beginPath(); g.moveTo(x, y);
         g.lineTo(x + Math.random() * 6 - 3, y - 4 - Math.random() * 8); g.stroke();
       }
-    }, 120);   // one tile covers 5 x 5 metres
+    }, 240);   // one tile covers 5 x 5 metres
   },
 
   rock() {

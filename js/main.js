@@ -18,6 +18,7 @@ Robots.init();
 Squad.init();
 Scan.init(scene);
 Weapons.init(scene);
+Story.init(scene);
 Assets.load();
 Player.init();
 Player.reset();
@@ -28,7 +29,7 @@ let state = 'menu';   // 'menu', 'playing', 'cutscene' or 'paused'
 function saveGame() {
   try {
     localStorage.setItem('planetx-save',
-      JSON.stringify({ x: Player.pos.x, z: Player.pos.z, yaw: Player.yaw, intro: !Cutscene.active, scans: Scan.done, weapons: Weapons.data() }));
+      JSON.stringify({ x: Player.pos.x, z: Player.pos.z, yaw: Player.yaw, intro: !Cutscene.active, scans: Scan.done, weapons: Weapons.data(), story: Story.stage, forge: Forge.data() }));
   } catch (e) {}
 }
 function loadSave() {
@@ -62,6 +63,7 @@ function setState(next) {
   $('lockMsg').textContent = '';
   Player.keys = {};
   $('sub').hidden = next !== 'cutscene';
+  if (next === 'cutscene') $('subkeys').hidden = false;
   $('hint').hidden = true;
   $('objective').hidden = $('aim').hidden = next !== 'playing';
   $('hud').hidden = next !== 'playing';
@@ -83,7 +85,7 @@ document.addEventListener('pointerlockchange', () => {
   else if (state === 'playing' || state === 'cutscene') setState('paused');
 });
 
-$('startBtn').onclick = () => { Player.reset(); Scan.load([]); Weapons.load(); Cutscene.start(); saveGame(); lockMouse(); };
+$('startBtn').onclick = () => { Player.reset(); Scan.load([]); Weapons.load(); Forge.load(); Story.load(); Cutscene.start(); saveGame(); lockMouse(); };
 $('continueBtn').onclick = () => {
   const save = loadSave();
   if (!save) return;
@@ -94,6 +96,8 @@ $('continueBtn').onclick = () => {
   Cutscene.crew.forEach(c => c.visible = true);
   Scan.load(save.scans);
   Weapons.load(save.weapons);
+  Forge.load(save.forge);
+  Story.load(save.story);
   if (save.intro === false) Cutscene.start();   // quit during the intro
   Player.pos.set(save.x, World.height(save.x, save.z), save.z);
   Player.yaw = save.yaw;
@@ -117,7 +121,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') $('fps').hidden = !$('fps').hidden;
   if (e.repeat) return;
   if (state === 'playing' && e.code === 'KeyE' && (Player.perch || !Scan.target)) Player.interact();
-  if (state === 'playing') Weapons.key(e.code);
+  if (state === 'playing') { Weapons.key(e.code); Forge.key(e.code); }
   else if (state === 'cutscene') {
     if (e.code === 'Space' || e.code === 'Enter') Cutscene.next();
     else if (e.code === 'KeyQ') Cutscene.end();
@@ -156,7 +160,8 @@ function loop() {
     Weapons.update(dt, camera, time);
     $('hint').hidden = !tree && !Scan.target;
     $('hint').textContent = Scan.target ? 'Hold E: scan' : Player.perch ? 'E: climb down' : 'E: climb';
-    $('objective').textContent = Scan.text();
+    Story.update(dt, time);
+    $('objective').textContent = Story.text();
     $('scanbar').hidden = !Scan.progress;
     $('scanbar').value = Scan.progress;
   } else if (state === 'cutscene') {
@@ -164,6 +169,12 @@ function loop() {
   }
   World.update(camera, time);
   Models.animate(time);
+  Level.update(camera);
+  Sound.update(dt, state);
+  Hud.update(time, state);
+  Forge.update(state);
+  Flora.update(camera);
+  if (state !== 'paused') Assets.update(dt);
   if (state !== 'paused') Squad.update(dt, state === 'playing');
   if (state !== 'paused') Animals.update(dt, time);
   renderer.render(state !== 'menu' && Cutscene.inSpace() ? Space.scene : scene, camera);

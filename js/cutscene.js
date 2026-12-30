@@ -75,8 +75,9 @@ const Cutscene = {
       return;
     }
     Space.look(75, 0, camera);
-    camera.position.set(...pos);
-    camera.lookAt(...look);
+    const lift = World.height(0, 160) - 30;   // mountain got taller
+    camera.position.set(pos[0], pos[1] + lift, pos[2]);
+    camera.lookAt(look[0], look[1] + lift, look[2]);
     // The ship comes down during the first two lines
     const drop = this.i === 5 ? 45 - this.t * 2.3 : this.i === 6 ? 17 - this.t * 2.2 : 0;
     Level.shipGroup.position.y = World.height(0, 160) + Math.max(0, drop);

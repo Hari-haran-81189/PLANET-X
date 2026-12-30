@@ -1,32 +1,32 @@
 // Terrain, sky, fog, lights and scenery
 const World = {
-  size: 600,
+  size: 1200,
 
   // Ground height at any point. Player and rocks use this too.
   height(x, z) {
-    const hills = Math.sin(x * 0.025) * Math.cos(z * 0.03) * 5
-                + Math.sin((x + z) * 0.07) * 1.2;
-    // Raise the edges into a ring of mountains
-    const edge = Math.max(0, Math.hypot(x, z) - 230);
-    const base = hills + edge * edge * 0.006;
-    // Landing mountain: flat top 30 m high at (0, 160)
-    const t = Math.min(1, Math.max(0, (90 - Math.hypot(x, z - 160)) / 68));
+    const flat = Math.sin(x * 0.025) * Math.cos(z * 0.03) * 1.8
+               + Math.sin((x + z) * 0.07) * 0.5;
+    // The coast drops under the sea
+    const coast = Math.min(1, Math.max(0, (Math.hypot(x, z) - 545) / 35));
+    const base = flat * (1 - coast) - 10 * coast;
+    // Landing mountain: flat top 40 m high at (0, 160)
+    const t = Math.min(1, Math.max(0, (110 - Math.hypot(x, z - 160)) / 88));
     const s = t * t * (3 - 2 * t);
-    return base * (1 - s) + 30 * s;
+    return base * (1 - s) + 40 * s;
   },
 
   create(scene) {
     this.scene = scene;
     this.colliders = [];   // solid circles the player can't enter
-    const haze = 0xd99a7a;
+    const haze = 0x6f8a80;
     scene.fog = new THREE.Fog(haze, 40, 280);
 
     // Terrain (600 x 600) with flat-shaded colours by height
-    const geo = new THREE.PlaneGeometry(this.size, this.size, 120, 120).toNonIndexed();
+    const geo = new THREE.PlaneGeometry(this.size, this.size, 240, 240).toNonIndexed();
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position, colors = [];
-    const low = new THREE.Color(0x1f6f6a), mid = new THREE.Color(0x4f9a63),
-          high = new THREE.Color(0x8a6f8f);
+    const low = new THREE.Color(0x2c3a22), mid = new THREE.Color(0x3d5a2c),
+          high = new THREE.Color(0x6b665a);
     for (let i = 0; i < pos.count; i++) {
       const y = this.height(pos.getX(i), pos.getZ(i));
       pos.setY(i, y);
@@ -41,17 +41,23 @@ const World = {
     ground.receiveShadow = true;
     scene.add(ground);
 
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000),
+      new THREE.MeshStandardMaterial({ color: 0x1d5566, metalness: 0.5, roughness: 0.25 }));
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.y = -4;
+    scene.add(sea);
+
     // Rocks: one instanced mesh is very cheap to draw
     this.rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1),
-      new THREE.MeshLambertMaterial({ map: Textures.rock() }), 250);
+      new THREE.MeshLambertMaterial({ map: Textures.rock() }), 700);
     const dummy = new THREE.Object3D();
     let seed = 11;   // repeatable random numbers
     const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     for (let k = 0; k < 10; k++) rand();
     this.rockList = [];
-    for (let i = 0; i < 250; i++) {
-      let x = (rand() - 0.5) * 500;
-      const z = (rand() - 0.5) * 500;
+    for (let i = 0; i < 700; i++) {
+      let x = (rand() - 0.5) * 750;
+      const z = (rand() - 0.5) * 750;
       if (Math.hypot(x, z - 160) < 30) x += 70;   // keep the landing pad clear
       dummy.position.set(x, this.height(x, z), z);
       dummy.scale.setScalar(0.3 + rand() * 1.5);
@@ -78,7 +84,7 @@ const World = {
         vertexShader: 'varying float h; void main(){ h = normalize(position).y;' +
           'gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
         fragmentShader: 'varying float h; void main(){ gl_FragColor = vec4(mix(' +
-          'vec3(.85,.60,.48), vec3(.16,.27,.55), smoothstep(0.0,0.45,h)), 1.0); }'
+          'vec3(.44,.54,.50), vec3(.22,.38,.55), smoothstep(0.0,0.45,h)), 1.0); }'
       }));
     dome.renderOrder = -1;
     this.sky.add(dome);

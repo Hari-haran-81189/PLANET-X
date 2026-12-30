@@ -32,7 +32,7 @@
       <button data-quality="high">High</button>
     </div>
     <div id="controls" class="panel" hidden>
-      WASD move, mouse look, Shift sprint, Space jump, hold C to crouch, E climb gold-topped trees, hold E scan, click to fire, R reload, Q switch gun, H medikit,
+      WASD move, mouse look, Shift sprint, Space jump, hold C to crouch, E climb gold-topped trees, hold E scan, click or J to fire, G gather, B forge, R reload, Q switch gun, H medikit, M mute,
       F show FPS, Esc pause
     </div>
   </div>
@@ -49,16 +49,19 @@
   <div id="sub" hidden>
     <b id="speaker"></b>
     <span id="line"></span>
-    <small>Space: next. Q: skip scene.</small>
+    <small id="subkeys">Space: next. Q: skip scene.</small>
   </div>
   <div id="hint" hidden></div>
   <div id="objective" hidden></div>
   <div id="aim" hidden></div>
   <progress id="scanbar" max="1" hidden></progress>
   <div id="hud" hidden>
-    <div id="health">&#9829; <b id="hp">100</b><div><i id="hpbar"></i></div><small id="kits"></small></div>
+    <div id="health">&#9829; <b id="hp">100</b><div><i id="hpbar"></i></div><small id="kits"></small><br><small id="bag"></small></div>
     <div id="arms"><span id="gun"></span> <b id="ammo"></b><div><i id="ticks"></i></div></div>
   </div>
+  <canvas id="minimap" width="180" height="180" hidden></canvas>
+  <canvas id="holo" width="200" height="240" hidden></canvas>
+  <div id="forge" hidden></div>
   <div id="fps" hidden></div>
 
   <!-- Order matters: library first, main.js last -->
@@ -69,6 +72,7 @@
   <script src="js/textures.js"></script>
   <script src="js/world.js"></script>
   <script src="js/models.js"></script>
+  <script src="js/flora.js"></script>
   <script src="js/level.js"></script>
   <script src="js/space.js"></script>
   <script src="js/cutscene.js"></script>
@@ -77,6 +81,10 @@
   <script src="js/squad.js"></script>
   <script src="js/weapons.js"></script>
   <script src="js/assets.js"></script>
+  <script src="js/story.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/hud.js"></script>
+  <script src="js/forge.js"></script>
   <script src="js/player.js"></script>
   <script src="js/main.js"></script>
 </body>

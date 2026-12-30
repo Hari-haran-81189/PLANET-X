@@ -22,7 +22,7 @@ const Animals = {
         h.rotation.z = -s * 1;
       }
       scene.add(g);
-      const x = Math.random() * 30 - 15, z = Math.random() * 30 - 15;
+      const x = Math.random() * 30 - 15, z = Math.random() * 30 - 315;
       g.position.set(x, World.height(x, z), z);
       const solid = { x, z, r: 0.9, top: Infinity };
       World.colliders.push(solid);
@@ -65,7 +65,7 @@ const Animals = {
       scene.add(g);
       const item = { id: 'bird' + i, x: 0, y: 0, z: 0, r: 0.9, range: 35, flying: true };
       this.items.push(item);
-      this.birds.push({ g, wings, tips, item, cx: Math.random() * 120 - 60, cz: Math.random() * 160 - 40,
+      this.birds.push({ g, wings, tips, item, cx: Math.random() * 120 - 60, cz: Math.random() * 160 - 360,
         rad: 10 + Math.random() * 25, h: 14 + Math.random() * 10, a: Math.random() * 6 });
     }
   },
@@ -80,13 +80,25 @@ const Animals = {
         }
         b.mixer.update(dt);
       }
+      if (this.stampede) {                // panic: everyone runs one way
+        const q = b.g.position, s = this.stampede;
+        q.x += s.x * 9 * dt;
+        q.z += s.z * 9 * dt;
+        q.y = World.height(q.x, q.z);
+        b.g.rotation.y = Math.atan2(-s.x, -s.z);
+        b.wait = 0;
+        b.solid.x = b.item.x = q.x;
+        b.solid.z = b.item.z = q.z;
+        b.item.y = q.y + 1.1;
+        continue;
+      }
       const p = b.g.position, dx = b.tx - p.x, dz = b.tz - p.z, d = Math.hypot(dx, dz);
       let walking = false;
       if (b.wait > 0) b.wait -= dt;                       // grazing
       else if (d < 0.5) {                                 // arrived: graze, pick a new spot
         b.wait = 3 + Math.random() * 6;
         b.tx = Math.random() * 40 - 20;
-        b.tz = Math.random() * 40 - 20;
+        b.tz = Math.random() * 40 - 320;
       } else {
         walking = true;
         p.x += dx / d * 1.2 * dt;

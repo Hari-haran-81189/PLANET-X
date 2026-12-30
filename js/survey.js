@@ -34,11 +34,12 @@ const Robots = {
     if (!w) this.worker = null;
     else if (!this.worker) {
       const dist = r => Math.hypot(r.position.x - w.x, r.position.z - w.z);
-      this.worker = this.list.reduce((a, b) => dist(a) < dist(b) ? a : b);
+      this.worker = this.list.filter(r => !r.userData.broken).reduce((a, b) => dist(a) < dist(b) ? a : b);
     }
     this.arrived = false;
     this.beam.visible = false;
     this.list.forEach((r, i) => {
+      if (r.userData.broken) return;
       const [side, back] = this.slots[i];
       let tx = Player.pos.x + side * cos + back * sin;
       let tz = Player.pos.z - side * sin + back * cos;
