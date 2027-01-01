@@ -132,6 +132,8 @@ const Weapons = {
 
   key(code) {
     const g = this.guns[this.i];
+    if (code === 'KeyV') Bombs.cycle();
+    if (code === 'KeyQ' && Bombs.kind) return Bombs.equip(null);
     if (code === 'KeyQ') { this.i = (this.i + 1) % 4; this.loading = 0; }
     if (code === 'KeyR' && !this.loading && g.ammo < g.mag && g.spare) this.loading = g.reload;
     if (code === 'KeyH' && this.medikits && this.health < 100) {
@@ -161,11 +163,21 @@ const Weapons = {
     this.cooldown = g.delay;
     this.kick = 1;
     camera.getWorldDirection(this.dir);
-    const reach = Story.hit(camera.position, this.dir, this.range(camera.position, this.dir), [12, 20, 8][this.i]);
+    const power = [12, 20, 8][this.i] * this.boost();
+    const reach = Nests.hit(camera.position, this.dir,
+      Story.hit(camera.position, this.dir, this.range(camera.position, this.dir), power), power);
     const end = camera.position.clone().addScaledVector(this.dir, reach);
     const start = new THREE.Vector3(0.18, -0.16, -0.9).applyMatrix4(camera.matrixWorld);
     this.tracer.geometry.setFromPoints([start, end]);
     this.spark.position.copy(end);
+  },
+
+  // Special bullets: three times the damage, blue tracer, one used per shot
+  boost() {
+    const on = Forge.useSpecial && Forge.special > 0;
+    if (on) Forge.special--;
+    this.tracer.material.color.set(on ? 0x55e6ff : 0xffe2a0);
+    return on ? 3 : 1;
   },
 
   update(dt, camera, time) {

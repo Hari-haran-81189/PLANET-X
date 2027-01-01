@@ -72,6 +72,12 @@ const Story = {
     Animals.stampede = null;
     this.fallen = null;
     this.size(1);
+    this.piled = false;
+    this.placeNow = false;
+    Stations.t = 99;
+    World.colliders = World.colliders.filter(c => !c.pile);
+    Robots.list.forEach(r => r.rotation.set(0, 0, 0));
+    Assets.walkers.forEach(w => w.mixer.timeScale = 1);
     if (this.corpse) this.corpse.visible = false;
     if (Squad.list[0]) this.standUp();
     const broken = this.stage !== 'survey';
@@ -142,6 +148,21 @@ const Story = {
     return true;
   },
 
+  // Salvaged robots stacked as scrap beside the ship
+  pile() {
+    this.piled = true;
+    const spots = [[0, 0.3, 0, 0, 0, 1.6], [1, 0.3, 0.3, 0.2, 2, -1.5], [0.4, 0.8, 0.1, 2.9, 1, 0.3], [0.6, 0.35, 1, 1.6, 4, 0.5]];
+    Robots.list.slice(1).forEach((r, i) => {
+      const [x, y, z, rx, ry, rz] = spots[i];
+      r.userData.broken = true;
+      r.position.set(14 + x, World.height(14 + x, 146 + z) + y, 146 + z);
+      r.rotation.set(rx, ry, rz);
+      const w = Assets.walkers.find(a => a.g === r);
+      if (w) w.mixer.timeScale = 0;       // switched off
+    });
+    World.colliders.push({ x: 14.5, z: 146.4, r: 1.4, top: Infinity, pile: true });
+  },
+
   say(...lines) { this.lines.push(...lines); },
   go(stage) { this.stage = stage; this.t = 0; saveGame(); },
 
@@ -156,7 +177,7 @@ const Story = {
       adult: 'Something bigger is coming!',
       chase: 'Chase it and keep shooting! Its health: ' + Math.ceil(this.hp / 9) + '%',
       drop: 'Go to Soldier 1 and press E to carry him.',
-      carry: this.guide(0, 160, 'Carry him to the ship '),
+      carry: this.guide(13.5, 160, 'Carry him to the medical pod at the ship '),
       part1: 'PART 1 COMPLETE'
     }[this.stage];
   },
@@ -202,7 +223,7 @@ const Story = {
     Weapons.guns.forEach(g => { g.ammo = g.mag; g.spare = g.max; });
     Player.perch = null;
     const stage = { stampede: 'survey', adult: 'done', chase: 'done' }[this.stage] || 'wait';
-    this.load(stage);
+    if (this.stage !== 'part1') this.load(stage);
     this.say(['Soldier 1', 'Get up, sir! Try that again.']);
   },
 
@@ -326,8 +347,8 @@ const Story = {
     }
     // The soldier hangs from its jaws
     if (this.stage === 'chase') {
-      const k = b.scale.x, fx = -Math.sin(b.rotation.y), fz = -Math.cos(b.rotation.y);
-      this.lay(b.position.x + fx * 3.3 * k, b.position.y + 2.7 * k, b.position.z + fz * 3.3 * k);
+      soldier.down = true;
+      Squad.inJaws(soldier, b, b.scale.x);
     }
     // After loading a save: put him beside you
     if (this.stage === 'drop' && !this.fallen) {
@@ -335,7 +356,8 @@ const Story = {
       this.lay(P.x + 2, World.height(P.x + 2, P.z) + 0.25, P.z);
     }
     if (this.stage === 'carry') { soldier.down = true; soldier.g.visible = false; }
-    if (this.stage === 'carry' && Math.hypot(P.x, P.z - 160) < 14) {
+    if (this.stage === 'carry' && this.placeNow) {
+      this.placeNow = false;
       this.go('part1');
       this.say(['Soldier 2', "He's alive. Get him inside."], ['Commando', 'That one was an adult. The first was young, so our bullets got through.'],
         ['Soldier 1', 'There are more of them out there. We need better weapons, sir.'],
@@ -343,8 +365,8 @@ const Story = {
         ['Commando', 'Then we find out how many there are.']);
     }
     if (this.stage === 'part1') {
-      soldier.g.visible = true;
-      this.lay(-4, World.height(-4, 150) + 0.25, 150);
+      if (!this.piled) this.pile();
+      Stations.placeSoldier();
     }
 
     if (b.visible) {

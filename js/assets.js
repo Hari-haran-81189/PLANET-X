@@ -9,6 +9,9 @@ const Assets = {
     [1, 2, 3].forEach(n => get('tree' + n, g => Flora.useTree(n - 1, g, Weapons.world)));
     get('fern', g => Flora.useFern(g));
     get('beast', g => Story.useModel(g));
+    get('fabricator', g => Stations.useFabricator(g));
+    get('cryopod', g => Stations.usePod(g));
+    get('grenade', g => Bombs.model = g.scene);
     get('soldier', g => get('soldier_anims', a => Squad.useModel(g, a.animations, a.scene)));
     get('robot', g => this.useRobot(g));
     get('ship', g => this.useShip(g));
@@ -73,6 +76,7 @@ const Assets = {
     };
     Level.shipGroup.clear();
     Level.shipGroup.add(make(0));
+    Stations.dock();
     Space.ship.remove(Space.ship.children[0]);
     Space.ship.add(make(-size.y * scale / 2));
   },

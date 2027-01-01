@@ -10,6 +10,8 @@ const Player = {
     this.eye = 1.7;
     this.keys = {};
     this.perch = null;
+    this.stamina = 100;
+    this.tired = false;
   },
 
   // Climbable tree within reach, if any
@@ -19,7 +21,7 @@ const Player = {
 
   // E key: climb up, or drop back down
   interact() {
-    if (Story.tryPickUp() || Story.stage === 'carry') return;
+    if (Nests.plant() || Stations.interact() || Story.tryPickUp() || Trap.interact() || Story.stage === 'carry') return;
     if (this.perch) {
       this.pos.x = this.perch.x + 2.5;
       this.pos.z = this.perch.z;
@@ -46,7 +48,14 @@ const Player = {
     const forward = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0);
     const side = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
     const crouch = k.KeyC;
-    let speed = crouch ? 2.5 : (k.ShiftLeft && forward > 0 ? 10 : 5);
+    const sprint = k.ShiftLeft && forward > 0 && !crouch && !this.tired && !this.perch;
+    this.stamina = THREE.MathUtils.clamp(this.stamina + (sprint ? -18 : 14) * dt, 0, 100);
+    if (this.stamina === 0) this.tired = true;          // must recover a bit first
+    else if (this.stamina > 30) this.tired = false;
+    const bar = document.getElementById('stbar');
+    bar.style.width = this.stamina + '%';
+    bar.style.background = this.tired ? '#ff6a4d' : '#ffd24a';
+    let speed = crouch ? 2.5 : sprint ? 10 : 5;
     if (Story.stage === 'carry') speed = Math.min(speed, 7);
     if (forward && side) speed *= 0.707;   // no faster diagonals
 

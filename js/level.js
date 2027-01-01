@@ -107,6 +107,7 @@ const Level = {
       for (;;) {
         const x = this.rand() * 1080 - 540, z = this.rand() * 1080 - 540;
         if (Math.hypot(x, z) < 535 && Math.hypot(x, z + 300) > 30 && Math.hypot(x, z - 160) > 92 &&
+            !Drone.SITES.some(n => Math.hypot(x - n[0], z - n[1]) < 14) &&
             !spots.some(p => Math.hypot(x - p[0], z - p[1]) < 5)) return [x, z];
       }
     };

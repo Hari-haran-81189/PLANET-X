@@ -20,7 +20,7 @@ const Squad = {
 
   home() {
     this.list.forEach(s => {
-      s.down = false;
+      s.down = s.dead = false;
       s.g.visible = true;
       s.g.position.copy(s.start);
       s.g.rotation.set(0, 0, 0);
@@ -42,7 +42,7 @@ const Squad = {
     group.clear();
     group.add(model);
     const mixer = new THREE.AnimationMixer(model), actions = {};
-    for (const name of ['Idle_Neutral', 'Idle_Gun_Pointing', 'Walk', 'Run'])
+    for (const name of ['Idle_Neutral', 'Idle_Gun_Pointing', 'Idle_Gun_Shoot', 'Walk', 'Run', 'Wave', 'Interact'])
       actions[name] = mixer.clipAction(anims.find(a => a.name.endsWith('|' + name)));
     actions.Idle_Neutral.play();
     return { mixer, actions, current: actions.Idle_Neutral };
@@ -72,8 +72,47 @@ const Squad = {
 
   useModel(gltf, anims, rig) {
     this.retarget(gltf.scene, rig);
-    this.dress(Cutscene.commando, gltf, anims, 0x7a5c38).mixer.update(0.5);
+    this.commando = this.dress(Cutscene.commando, gltf, anims, 0x7a5c38);
+    this.commando.mixer.update(0.5);
+    this.commando.g = Cutscene.commando;
     this.list.forEach(s => Object.assign(s, this.dress(s.g, gltf, anims, 0x51683f)));
+  },
+
+  inJaws(s, creature, k) {
+    creature.updateMatrixWorld(true);
+    let head = null;
+    creature.traverse(o => { if (!head && o.isBone && /^head$/i.test(o.name)) head = o; });
+    const p = head ? head.getWorldPosition(new THREE.Vector3())
+      : creature.position.clone().add(new THREE.Vector3(0, 2 * k, 0));
+    const yaw = creature.rotation.y, out = head ? 1.1 * k : 2 * k;
+    // Lying crosswise: the middle of his body sits in the mouth
+    s.g.position.set(p.x - Math.sin(yaw) * out - Math.cos(yaw) * 0.95, p.y - 0.35 * k,
+      p.z - Math.cos(yaw) * out + Math.sin(yaw) * 0.95);
+    s.g.quaternion.setFromEuler(new THREE.Euler(0, yaw, -Math.PI / 2, 'YXZ'));
+  },
+
+  // Play one animation cleanly (nothing left blending underneath)
+  play(rig, name) {
+    if (!rig.mixer || rig.current === rig.actions[name]) return;
+    rig.mixer.stopAllAction();
+    rig.current = rig.actions[name].reset().play();
+  },
+
+  // Advance a figure's animation and keep its rifle in its right hand
+  animate(s, dt) {
+    if (!s.mixer) return;
+    s.mixer.update(dt);
+    if (!s.gun && Weapons.rifleReady) {
+      s.gun = Weapons.models[0].clone();
+      s.gun.scale.setScalar(1.25);
+      s.g.add(s.gun);
+    }
+    const hand = s.g.getObjectByName('HandR');
+    if (!s.gun || !hand) return;
+    s.gun.visible = true;
+    s.g.updateMatrixWorld(true);
+    s.g.worldToLocal(hand.getWorldPosition(this.hand));
+    s.gun.position.set(this.hand.x, this.hand.y - 0.02, this.hand.z - 0.18);
   },
 
   update(dt, follow) {
@@ -81,6 +120,8 @@ const Squad = {
     this.list.forEach((s, i) => {
       const p = s.g.position;
       if (s.gun) s.gun.visible = !s.down;
+      if (s.dead) { s.g.visible = false; s.tracer.visible = false; return; }
+      if (s.scripted) return;                // a cutscene is moving him
       if (s.down) { s.tracer.visible = false; return; }   // wounded: Story moves him
       let speed = 0;
       if (follow) {

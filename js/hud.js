@@ -4,7 +4,7 @@ const Hud = {
 
   update(time, state) {
     const map = document.getElementById('minimap'), holo = document.getElementById('holo');
-    map.hidden = state !== 'playing';
+    map.hidden = state !== 'playing' || filming();
     holo.hidden = state !== 'playing' || Story.stage !== 'radio';
     if (!map.hidden) this.drawMap(map.getContext('2d'));
     if (!holo.hidden) this.drawHolo(holo.getContext('2d'), time);
@@ -38,8 +38,12 @@ const Hud = {
     const herd = Animals.bulls[0].g.position;
     dot(herd.x, herd.z, '#ff9d4d', 4, true);
     Robots.list.forEach(r => dot(r.position.x, r.position.z, r.userData.broken ? '#667' : '#55e6ff', 2.5));
-    Squad.list.forEach(s => dot(s.g.position.x, s.g.position.z, '#6dff8a', 3.5));
+    Squad.list.filter(s => !s.dead).forEach(s => dot(s.g.position.x, s.g.position.z, '#6dff8a', 3.5));
     if (Story.beast.visible && Story.hp > 0) dot(Story.beast.position.x, Story.beast.position.z, '#ff3b3b', 6, true);
+    if (Trap.cage.visible) dot(Trap.cage.position.x, Trap.cage.position.z, '#c9d4ff', 5, true);
+    if (Trap.young) dot(Trap.young.position.x, Trap.young.position.z, '#ff3b3b', 4, true);
+    if (Drone.revealed()) Drone.SITES.forEach((n, i) => dot(n[0], n[1], i < Nests.done ? '#666' : '#c77dff', 6, true));
+    Nests.foes.forEach(f => dot(f.g.position.x, f.g.position.z, '#ff3b3b', 3));
     dot(P.x, P.z - 100000, '#ffffff', 2, true);                        // north
     c.fillStyle = '#fff';
     c.beginPath(); c.moveTo(R, R - 7); c.lineTo(R + 5, R + 5); c.lineTo(R - 5, R + 5); c.fill();
